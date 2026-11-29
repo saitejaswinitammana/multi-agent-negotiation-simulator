@@ -329,6 +329,15 @@ const NegotiationArena = () => {
   const [deadlockBudgetMkt, setDeadlockBudgetMkt] = useState(325000);
   const [deadlockBudgetProd, setDeadlockBudgetProd] = useState(265000);
   const [deadlockSubmitting, setDeadlockSubmitting] = useState(false);
+  const deadlockDrawerRef = useRef(null);
+
+  useEffect(() => {
+    if (isDeadlockCounterOpen && deadlockDrawerRef.current) {
+      setTimeout(() => {
+        deadlockDrawerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 100);
+    }
+  }, [isDeadlockCounterOpen]);
 
   useEffect(() => {
     const propVal = simulation?.deadlock_resolution?.latest_proposal?.offer_value;
@@ -1969,7 +1978,7 @@ const NegotiationArena = () => {
 
               {/* Scenario-Specific Counter-Offer Drawer */}
               {isDeadlockCounterOpen && (simulation.deadlock_resolution.counter_offer_attempts || 0) < 2 && (
-                <div className="arena-deadlock-counter-drawer">
+                <div ref={deadlockDrawerRef} className="arena-deadlock-counter-drawer">
                   <div className="arena-deadlock-drawer-header">
                     <span>Submit Counter-Offer (Attempt {(simulation.deadlock_resolution.counter_offer_attempts || 0) + 1} of 2)</span>
                     <button
@@ -2113,8 +2122,8 @@ const NegotiationArena = () => {
             </div>
           )}
 
-          {/* Interactive Human Participant Action Input Dock */}
-          {isPracticeMode && (
+          {/* Interactive Human Participant Action Input Dock - Hidden during active deadlock compromise proposal so compromise box sits at bottom */}
+          {isPracticeMode && (!simulation?.deadlock_resolution?.active || isTerminated) && (
             <div
               className={`arena-human-dock ${
                 isHumanTurn && !turnRunning ? 'is-human-turn-active' : 'is-thinking-locked'
