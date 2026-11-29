@@ -43,12 +43,16 @@ export default function SentimentJourneyTimeline({
   // Compute trajectory analysis memoized
   const trajectory = useMemo(() => {
     if (!simulation) return null;
-    const isDeadlock =
+    const hasAgreement = Boolean(
+      (simulation.agreement && simulation.agreement.outcome !== 'DEADLOCK') ||
+      simulation.status === 'COMPLETED' ||
+      simulation.deadlock_resolution?.final_outcome === 'AGREEMENT_REACHED'
+    );
+    const isDeadlock = !hasAgreement && (
       simulation.status === 'DEADLOCK' ||
-      Boolean(simulation.deadlock_reason) ||
       simulation.deadlock_resolution?.final_outcome === 'DEADLOCK' ||
-      Boolean(simulation.deadlock_resolution?.active) ||
-      simulation.agreement?.outcome === 'DEADLOCK';
+      simulation.agreement?.outcome === 'DEADLOCK'
+    );
 
     return analyzeTrajectory(simulation.messages || [], {
       scenarioId: simulation.scenario_id,

@@ -238,7 +238,12 @@ export function scoreMessageSentiment(messageObj = {}, context = {}) {
     let collaborationLevel = clamp(profile.collaborationLevel + (concessionDelta > 0 ? 0.1 : 0), -1.0, 1.0);
     let sentimentScore = clamp(profile.score + wordToneAdjust * 0.4, -1.0, 1.0);
 
-    if (isDeadlock || action === 'REJECT') {
+    if (action === 'ACCEPT' || (hasAgreement && (humanStance === HUMAN_STANCES.AGREED || isFinalRound))) {
+      sentimentScore = Math.max(0.85, profile.score);
+      emotionalTone = 0.90;
+      stanceRigidity = 0.05;
+      collaborationLevel = 0.95;
+    } else if (isDeadlock || action === 'REJECT') {
       emotionalTone = Math.min(-0.45, emotionalTone);
       stanceRigidity = Math.max(0.90, stanceRigidity);
       collaborationLevel = Math.min(-0.35, collaborationLevel);
@@ -454,12 +459,26 @@ export function analyzeTrajectory(messages = [], options = {}) {
 
   const participants = Array.from(roleSet.values());
 
-  const isDeadlock = Boolean(
+  // 1. Determine if the final outcome is an agreement (either directly or via resolved deadlock compromise)
+  const hasGlobalAgreement = Boolean(
+    (agreement && agreement.status !== 'DEADLOCK' && agreement.outcome !== 'DEADLOCK') ||
+    options.status === 'COMPLETED' ||
+    options.deadlock_resolution?.final_outcome === 'AGREEMENT_REACHED' ||
+    messages.some((m) => m.action === 'ACCEPT' || m.deal_status === 'AGREED')
+  );
+
+  // 2. Is this a permanent unresolvable deadlock (no agreement reached)?
+  const isPermanentDeadlock = !hasGlobalAgreement && Boolean(
     options.isDeadlock ||
     options.status === 'DEADLOCK' ||
-    Boolean(options.deadlock_reason) ||
     Boolean(options.agreement?.outcome === 'DEADLOCK') ||
-    Boolean(options.deadlock_resolution?.final_outcome === 'DEADLOCK') ||
+    Boolean(options.deadlock_resolution?.final_outcome === 'DEADLOCK')
+  );
+
+  // 3. Did a deadlock occur during negotiation history (even if later resolved)?
+  const hadDeadlockOccurred = Boolean(
+    options.deadlock_reason ||
+    options.deadlock_resolution ||
     (messages || []).some(
       (m) =>
         m.action === 'DEADLOCK' ||
@@ -468,11 +487,6 @@ export function analyzeTrajectory(messages = [], options = {}) {
           String(m.message).toLowerCase().includes('impasse')
         ))
     )
-  );
-
-  const hasGlobalAgreement = !isDeadlock && (
-    Boolean(agreement && agreement.status !== 'DEADLOCK' && agreement.outcome !== 'DEADLOCK') ||
-    messages.some((m) => m.action === 'ACCEPT')
   );
 
   const lastRound = Math.max(
@@ -502,8 +516,25 @@ export function analyzeTrajectory(messages = [], options = {}) {
 
   for (let r = 1; r <= lastRound; r++) {
     const isFinal = r === lastRound;
-    const isDeadlockAtThisRound = isDeadlock && r === lastRound;
     const roundMsgs = negotiatorMessages.filter((m) => Number(m.round_number) === r);
+    const roundAllMsgs = (messages || []).filter((m) => Number(m.round_number) === r);
+
+    // Round is a deadlock impasse ONLY if permanent deadlock at final round,
+    // OR if this specific round had an orchestrator deadlock/impasse event
+    const isDeadlockAtThisRound = (isPermanentDeadlock && isFinal) ||
+      roundAllMsgs.some(
+        (m) =>
+          m.action === 'DEADLOCK' ||
+          (m.sender_type === 'ORCHESTRATOR' && (
+            String(m.message).toLowerCase().includes('deadlock') ||
+            String(m.message).toLowerCase().includes('impasse')
+          ))
+      );
+
+    const hasAgreementAtThisRound = hasGlobalAgreement && (
+      (isFinal && hasGlobalAgreement) ||
+      roundAllMsgs.some((m) => m.action === 'ACCEPT' || m.deal_status === 'AGREED')
+    );
 
     agentCurves.forEach((curve) => {
       const isRoleMatch = (r1, r2) => {
@@ -538,6 +569,11 @@ export function analyzeTrajectory(messages = [], options = {}) {
         lastOfferPerRole.set(curve.role, msg.offer_value);
       }
 
+      if (msg && (msg.action === 'ACCEPT' || String(msg.message || '').toLowerCase().includes('accept'))) {
+        unchangedStreakPerRole.set(curve.role, 0);
+        repeatedUnchangedOffer = false;
+      }
+
       const prevPoint = curve.points[curve.points.length - 1];
       let scored;
       let quoteSnippet = '';
@@ -548,7 +584,7 @@ export function analyzeTrajectory(messages = [], options = {}) {
           roundNumber: r,
           maxRounds: lastRound,
           isFinalRound: isFinal,
-          hasAgreement: hasGlobalAgreement && (isFinal || msg.action === 'ACCEPT'),
+          hasAgreement: hasAgreementAtThisRound,
           isDeadlock: isDeadlockAtThisRound,
           repeatedUnchangedOffer: repeatedUnchangedOffer || (unchangedStreakPerRole.get(curve.role) >= 1),
           prevScore: prevPoint?.score ?? null,
@@ -557,15 +593,15 @@ export function analyzeTrajectory(messages = [], options = {}) {
         });
       } else {
         if (prevPoint) {
-          const carriedScore = isDeadlockAtThisRound ? -0.45 : prevPoint.sentimentScore;
-          const carriedStance = isDeadlockAtThisRound ? (curve.isHuman ? HUMAN_STANCES.FIRM : 'Firm') : (prevPoint.stanceTag || (curve.isHuman ? HUMAN_STANCES.IN_DIALOGUE : 'In Dialogue'));
+          const carriedScore = isDeadlockAtThisRound ? -0.45 : hasAgreementAtThisRound ? 0.85 : prevPoint.sentimentScore;
+          const carriedStance = isDeadlockAtThisRound ? (curve.isHuman ? HUMAN_STANCES.FIRM : 'Firm') : hasAgreementAtThisRound ? (curve.isHuman ? HUMAN_STANCES.AGREED : 'Agreed') : (prevPoint.stanceTag || (curve.isHuman ? HUMAN_STANCES.IN_DIALOGUE : 'In Dialogue'));
           scored = {
             ...prevPoint,
             roundNumber: r,
             sentimentScore: carriedScore,
             stanceTag: carriedStance,
             isTension: isDeadlockAtThisRound || prevPoint.isTension,
-            isConvergence: !isDeadlock && prevPoint.isConvergence,
+            isConvergence: hasAgreementAtThisRound || (!isPermanentDeadlock && prevPoint.isConvergence),
           };
           quoteSnippet = `Continued ${scored.stanceTag} stance from Round ${r - 1}.`;
         } else {
@@ -594,7 +630,7 @@ export function analyzeTrajectory(messages = [], options = {}) {
         stanceRigidity: scored.stanceRigidity,
         collaborationLevel: scored.collaborationLevel,
         stanceTag: scored.stanceTag,
-        action: msg?.action || (hasGlobalAgreement && isFinal ? 'ACCEPT' : isDeadlockAtThisRound ? 'REJECT' : 'OFFER'),
+        action: msg?.action || (hasAgreementAtThisRound ? 'ACCEPT' : isDeadlockAtThisRound ? 'REJECT' : 'OFFER'),
         quoteSnippet,
         isTension: scored.isTension,
         isConvergence: scored.isConvergence,
@@ -605,7 +641,7 @@ export function analyzeTrajectory(messages = [], options = {}) {
 
       if (scored.isTension) {
         let reason = 'Negative sentiment dip';
-        if (isDeadlockAtThisRound || isDeadlock) {
+        if (isDeadlockAtThisRound) {
           reason = 'Negotiation impasse / Deadlock detected';
         } else if (repeatedUnchangedOffer) {
           reason = 'Repeated unchanged offer without concession';
@@ -621,7 +657,7 @@ export function analyzeTrajectory(messages = [], options = {}) {
         });
       }
 
-      if (!isDeadlock && hasGlobalAgreement && scored.isConvergence && !convergencePoint) {
+      if (hasGlobalAgreement && scored.isConvergence && !convergencePoint) {
         convergencePoint = {
           round: r,
           role: curve.role,
@@ -631,8 +667,8 @@ export function analyzeTrajectory(messages = [], options = {}) {
     });
   }
 
-  // If deadlock happened but no tension point was registered yet, guarantee at least one peak tension entry
-  if (isDeadlock && tensionPoints.length === 0) {
+  // If permanent deadlock happened but no tension point was registered yet, guarantee at least one peak tension entry
+  if (isPermanentDeadlock && tensionPoints.length === 0) {
     const candidateRound = lastRound;
     const lowestPoint = agentCurves.flatMap((c) => c.points).filter((p) => p.round === candidateRound)[0];
     tensionPoints.push({
@@ -656,9 +692,9 @@ export function analyzeTrajectory(messages = [], options = {}) {
   }
 
   let overallArc = 'Constructive Convergence';
-  if (isDeadlock) {
+  if (isPermanentDeadlock) {
     overallArc = 'Contested Standoff (High Rigidity)';
-  } else if (minScore <= -0.50 && maxScore >= 0.70) {
+  } else if ((hadDeadlockOccurred || minScore <= -0.40) && maxScore >= 0.70) {
     overallArc = 'Volatile Breakthrough (High Tension → Accord)';
   } else if (minScore <= -0.40) {
     overallArc = 'Contested Standoff (High Rigidity)';
@@ -681,7 +717,8 @@ export function analyzeTrajectory(messages = [], options = {}) {
       averageCollaboration: roundTo(avgCollab, 2),
       finalConvergenceScore: roundTo(allScores[allScores.length - 1] || 0, 2),
       hasAgreement: hasGlobalAgreement,
-      isDeadlock,
+      isDeadlock: isPermanentDeadlock,
+      hadDeadlockOccurred,
     },
   };
 }

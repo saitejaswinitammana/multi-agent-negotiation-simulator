@@ -586,3 +586,109 @@ test('Test 2.5 (Deadlock Impasse & Rigid Standoff Trajectory - Simulation & Prac
   assert.notEqual(finalRecruiterPoint.score, 0.85, 'Recruiter must not falsely reach +0.85 on deadlock');
 });
 
+/**
+ * Test 2.6 (Deadlock Impasse Followed by Compromise Resolution - Volatile Breakthrough Arc)
+ * When a deadlock occurs during Round 2/3 but is subsequently SOLVED in Round 4
+ * via an accepted compromise proposal:
+ * 1) Consensus Convergence MUST be locked at the agreement round (Round 4).
+ * 2) Peak Tension Point must capture the earlier impasse (Round 2 or 3).
+ * 3) Trajectory arc must be "Volatile Breakthrough (High Tension → Accord)".
+ * 4) Final scores must celebrate agreement (> +0.75).
+ */
+test('Test 2.6 (Deadlock Impasse Followed by Compromise Resolution - Volatile Breakthrough Arc)', () => {
+  const resolvedDeadlockMessages = [
+    {
+      round_number: 1,
+      sender_type: 'HUMAN',
+      sender_role: 'Job Candidate',
+      sender_name: 'Human Candidate',
+      message: 'I propose ₹2,00,000 base salary.',
+      offer_value: 200000,
+      action: 'OFFER',
+    },
+    {
+      round_number: 1,
+      sender_type: 'AGENT',
+      sender_role: 'Hiring Director',
+      sender_name: 'Recruiter',
+      personality: 'Collaborative',
+      message: 'We can offer ₹1,54,200 with standard benefits.',
+      offer_value: 154200,
+      action: 'COUNTER_OFFER',
+    },
+    {
+      round_number: 2,
+      sender_type: 'HUMAN',
+      sender_role: 'Job Candidate',
+      sender_name: 'Human Candidate',
+      message: '₹2,00,000 is my firm requirement.',
+      offer_value: 200000, // repeated offer
+      action: 'COUNTER_OFFER',
+    },
+    {
+      round_number: 2,
+      sender_type: 'AGENT',
+      sender_role: 'Hiring Director',
+      sender_name: 'Recruiter',
+      personality: 'Collaborative',
+      message: 'We cannot meet ₹2,00,000.',
+      offer_value: 164000,
+      action: 'COUNTER_OFFER',
+    },
+    {
+      round_number: 3,
+      sender_type: 'ORCHESTRATOR',
+      sender_role: 'Orchestrator Agent',
+      message: 'Deadlock detected: A participant repeated the same offer without making any concession.',
+      action: 'DEADLOCK',
+    },
+    {
+      round_number: 4,
+      sender_type: 'HUMAN',
+      sender_role: 'Job Candidate',
+      sender_name: 'Human Candidate',
+      message: 'I accept the compromise offer proposed by the Orchestrator.',
+      action: 'ACCEPT',
+    },
+    {
+      round_number: 4,
+      sender_type: 'AGENT',
+      sender_role: 'Hiring Director',
+      sender_name: 'Recruiter',
+      personality: 'Collaborative',
+      message: 'We agree and finalize these compromise terms.',
+      action: 'ACCEPT',
+    },
+  ];
+
+  const trajectory = analyzeTrajectory(resolvedDeadlockMessages, {
+    scenarioId: 'job-offer',
+    maxRounds: 4,
+    status: 'COMPLETED',
+    agreement: { finalSalary: 164000, status: 'COMPLETED' },
+    deadlock_reason: 'A participant repeated the same offer without making any concession.',
+    deadlock_resolution: { final_outcome: 'AGREEMENT_REACHED' },
+    practiceUserRole: 'Job Candidate',
+  });
+
+  // 1. Consensus convergence must be locked at Round 4
+  assert.ok(trajectory.convergencePoint !== null, 'Convergence point must exist when deadlock is resolved');
+  assert.equal(trajectory.convergencePoint.round, 4, 'Convergence point must lock at Round 4');
+
+  // 2. Peak tension point must record the earlier impasse
+  assert.ok(trajectory.tensionPoints.length > 0, 'Must record the earlier tension points');
+  assert.ok(trajectory.summary.peakTensionRound <= 3, 'Peak tension must be from the earlier impasse round');
+
+  // 3. Overall arc must be Volatile Breakthrough
+  assert.equal(trajectory.summary.overallArc, 'Volatile Breakthrough (High Tension → Accord)');
+
+  // 4. Final points must reach high collaboration
+  const candidateCurve = trajectory.agentCurves.find((c) => c.role === 'Job Candidate' || c.isHuman);
+  const recruiterCurve = trajectory.agentCurves.find((c) => c.role === 'Hiring Director');
+  const finalCandidatePoint = candidateCurve.points[candidateCurve.points.length - 1];
+  const finalRecruiterPoint = recruiterCurve.points[recruiterCurve.points.length - 1];
+
+  assert.ok(finalCandidatePoint.score >= 0.75, 'Candidate must reach positive agreement score upon resolving deadlock');
+  assert.ok(finalRecruiterPoint.score >= 0.75, 'Recruiter must reach positive agreement score upon resolving deadlock');
+});
+
