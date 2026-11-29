@@ -1785,23 +1785,23 @@ const fixedOffer =
       action: stepAction,
     });
 
-    // 5. Record discrete numerical offer & update agent current standing
+    // 5. Record discrete numerical offer & update agent current standing (parallel writes)
     if (move.offer_value !== undefined && move.offer_value !== null && Number(move.offer_value) > 0) {
-      await db.addOffer({
-        simulation_id: simulationId,
-        round_number: sim.current_round,
-        agent_role: activeAgent.role,
-        offer_value: move.offer_value,
-        terms: move.terms || {},
-      });
-
-      await db.updateAgent(simulationId, activeAgent.role, {
-        current_offer: move.offer_value,
-        stance: move.stance || 'In negotiation',
-        progress_percent: move.progress_percent || 60,
-      });
-
-      await db.updateSimulation(simulationId, { consecutive_non_offer_count: 0 });
+      await Promise.all([
+        db.addOffer({
+          simulation_id: simulationId,
+          round_number: sim.current_round,
+          agent_role: activeAgent.role,
+          offer_value: move.offer_value,
+          terms: move.terms || {},
+        }),
+        db.updateAgent(simulationId, activeAgent.role, {
+          current_offer: move.offer_value,
+          stance: move.stance || 'In negotiation',
+          progress_percent: move.progress_percent || 60,
+        }),
+        db.updateSimulation(simulationId, { consecutive_non_offer_count: 0 }),
+      ]);
     } else if (isPractice && isHumanTurn && move.action === 'MESSAGE') {
       const refreshedSimForCount = await db.getSimulation(simulationId);
       const humanMsgs = (refreshedSimForCount.messages || []).filter(m => m.sender_type === 'HUMAN');

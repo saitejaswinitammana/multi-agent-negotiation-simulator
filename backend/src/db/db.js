@@ -248,10 +248,13 @@ const db = {
         if (simRes.rows.length === 0) return null;
 
         const sim = simRes.rows[0];
-        const agentsRes = await pool.query('SELECT * FROM agents WHERE simulation_id = $1 ORDER BY created_at ASC', [id]);
-        const msgRes = await pool.query('SELECT * FROM messages WHERE simulation_id = $1 ORDER BY created_at ASC', [id]);
-        const offersRes = await pool.query('SELECT * FROM offers WHERE simulation_id = $1 ORDER BY created_at ASC', [id]);
-        const agreementRes = await pool.query('SELECT * FROM agreements WHERE simulation_id = $1', [id]);
+        // Run all 4 related queries in parallel instead of sequentially — 4x faster
+        const [agentsRes, msgRes, offersRes, agreementRes] = await Promise.all([
+          pool.query('SELECT * FROM agents WHERE simulation_id = $1 ORDER BY created_at ASC', [id]),
+          pool.query('SELECT * FROM messages WHERE simulation_id = $1 ORDER BY created_at ASC', [id]),
+          pool.query('SELECT * FROM offers WHERE simulation_id = $1 ORDER BY created_at ASC', [id]),
+          pool.query('SELECT * FROM agreements WHERE simulation_id = $1', [id]),
+        ]);
 
         return {
           ...sim,

@@ -836,7 +836,7 @@ const NegotiationArena = () => {
         turnRunningRef.current = false;
         setTurnRunning(false);
       }
-    }, 3500);
+    }, 1800);
 
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -867,7 +867,7 @@ const NegotiationArena = () => {
         turnRunningRef.current = false;
         setTurnRunning(false);
       }
-    }, 1400);
+    }, 500);
 
     return () => clearTimeout(aiTimeout);
   }, [isPracticeMode, isAiOpponentTurn, simulation?.id, simulation?.status, isPaused, simulation?.messages?.length]);

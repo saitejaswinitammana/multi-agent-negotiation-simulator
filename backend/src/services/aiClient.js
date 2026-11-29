@@ -20,7 +20,7 @@ async function getAgentNegotiationMove({
   // 1. Attempt to call Python/FastAPI Gemini AI Service
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3500); // 3.5s timeout for fast real-time response with instant fallback
+    const timeout = setTimeout(() => controller.abort(), 2000); // 2s timeout — fallback to deterministic engine if AI is slow
 
     const res = await fetch(`${AI_SERVICE_URL}/api/agent/respond`, {
       method: 'POST',
