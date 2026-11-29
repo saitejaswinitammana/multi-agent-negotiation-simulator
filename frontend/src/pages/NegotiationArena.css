@@ -1390,7 +1390,10 @@
     padding-bottom: 80px !important;
   }
 
-  .arena-page-wrapper {
+  .arena-page-wrapper,
+  .arena-page-wrapper.fullscreen {
+    position: static !important;
+    inset: auto !important;
     height: auto !important;
     max-height: none !important;
     overflow: visible !important;
@@ -1486,6 +1489,16 @@
     min-height: auto !important;
     max-height: none !important;
     overflow: visible !important;
+  }
+
+  .arena-page-wrapper,
+  .arena-page-wrapper.fullscreen {
+    position: static !important;
+    inset: auto !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    min-height: auto !important;
   }
 
   /* Outcome Banner on Mobile - Matches reference compact banner */
@@ -4076,6 +4089,16 @@
     min-height: auto !important;
     max-height: none !important;
     overflow: visible !important;
+  }
+
+  .arena-page-wrapper,
+  .arena-page-wrapper.fullscreen {
+    position: static !important;
+    inset: auto !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    min-height: auto !important;
   }
 
   .arena-header-banner {

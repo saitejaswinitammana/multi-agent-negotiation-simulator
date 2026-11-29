@@ -843,7 +843,27 @@ body {
     overflow-y: scroll !important;
     height: auto !important;
     min-height: 100% !important;
+    scroll-behavior: auto !important;
     -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: thin !important;
+    scrollbar-color: #cbd5e1 transparent !important;
+  }
+
+  html::-webkit-scrollbar {
+    width: 6px !important;
+  }
+
+  html::-webkit-scrollbar-track {
+    background: transparent !important;
+  }
+
+  html::-webkit-scrollbar-thumb {
+    background: #cbd5e1 !important;
+    border-radius: 9999px !important;
+  }
+
+  [data-theme="dark"] html::-webkit-scrollbar-thumb {
+    background: #334155 !important;
   }
 
   body {
