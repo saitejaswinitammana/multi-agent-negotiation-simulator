@@ -884,9 +884,52 @@ const NegotiationArena = () => {
   // 3. Auto-scroll transcript to bottom on new messages
   useEffect(() => {
     if (transcriptEndRef.current) {
-      transcriptEndRef.current.scrollIntoView({ behavior: 'smooth' });
+      const transcriptBody = transcriptEndRef.current.closest('.arena-transcript-body');
+      if (transcriptBody) {
+        transcriptBody.scrollTo({ top: transcriptBody.scrollHeight, behavior: 'smooth' });
+      } else {
+        transcriptEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
     }
   }, [simulation?.messages?.length]);
+
+  // Touch & Wheel scroll chaining for mobile:
+  // When user reaches the top/bottom boundary of the transcript on mobile,
+  // seamlessly propagate the scroll to window so Agent Status & Metrics are smoothly reachable.
+  const touchStartYRef = useRef(0);
+  const handleTranscriptTouchStart = (e) => {
+    if (window.innerWidth > 1024) return;
+    if (e.touches && e.touches.length > 0) {
+      touchStartYRef.current = e.touches[0].clientY;
+    }
+  };
+
+  const handleTranscriptTouchMove = (e) => {
+    if (window.innerWidth > 1024) return;
+    const el = e.currentTarget;
+    if (!el || !e.touches || e.touches.length === 0) return;
+    const currentY = e.touches[0].clientY;
+    const deltaY = touchStartYRef.current - currentY; // positive = dragging finger up / scrolling down
+    const isAtBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+    const isAtTop = el.scrollTop <= 0;
+
+    if ((isAtBottom && deltaY > 0) || (isAtTop && deltaY < 0)) {
+      window.scrollBy({ top: deltaY, behavior: 'auto' });
+      touchStartYRef.current = currentY;
+    }
+  };
+
+  const handleTranscriptWheel = (e) => {
+    if (window.innerWidth > 1024) return;
+    const el = e.currentTarget;
+    if (!el) return;
+    const isAtBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+    const isAtTop = el.scrollTop <= 0;
+
+    if ((isAtBottom && e.deltaY > 0) || (isAtTop && e.deltaY < 0)) {
+      window.scrollBy({ top: e.deltaY, behavior: 'auto' });
+    }
+  };
 
   // Status Helpers
   const isDeadlock = simulation?.status === 'DEADLOCK';
@@ -1647,7 +1690,12 @@ const NegotiationArena = () => {
           </div>
 
           {/* Transcript Scroll Area */}
-          <div className="arena-transcript-body">
+          <div
+            className="arena-transcript-body"
+            onTouchStart={handleTranscriptTouchStart}
+            onTouchMove={handleTranscriptTouchMove}
+            onWheel={handleTranscriptWheel}
+          >
             {Object.keys(groupedMessages).length === 0 ? (
               <div className="arena-transcript-empty">
                 <Bot size={32} />
