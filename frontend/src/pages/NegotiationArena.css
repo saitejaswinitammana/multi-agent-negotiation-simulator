@@ -596,13 +596,13 @@
 /* Transcript Body */
 .arena-transcript-body {
   flex: 1;
-  min-height: 290px;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 18px 22px;
+  padding: 16px 20px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   background: #ffffff;
   scroll-behavior: smooth;
   scrollbar-width: thin;
@@ -1445,6 +1445,24 @@
   .arena-page-wrapper.mode-practice .arena-transcript-body {
     max-height: 250px !important;
     min-height: 175px !important;
+  }
+
+  .arena-transcript-card.has-active-deadlock-compromise {
+    height: auto !important;
+    min-height: auto !important;
+    max-height: none !important;
+  }
+  .arena-transcript-card.has-active-deadlock-compromise .arena-transcript-body {
+    flex: none !important;
+    height: 230px !important;
+    max-height: 230px !important;
+    min-height: 180px !important;
+  }
+  .arena-transcript-card.has-active-deadlock-compromise .arena-deadlock-card {
+    flex: none !important;
+    height: auto !important;
+    max-height: 270px !important;
+    min-height: 200px !important;
   }
 
   .arena-page-wrapper.mode-simulation .arena-transcript-body {
@@ -3475,9 +3493,9 @@
 .arena-dock-single-textarea {
   width: 100%;
   box-sizing: border-box;
-  min-height: 70px;
-  font-size: 0.92rem;
-  line-height: 1.5;
+  min-height: 52px;
+  font-size: 0.88rem;
+  line-height: 1.4;
 }
 
 .arena-dock-detected-pill {
@@ -4354,9 +4372,81 @@
    Universal Deadlock Resolution System Styles
    ========================================================================== */
 
+/* 50-50 Split between Transcript (Top Half) & Compromise Solution Box (Bottom Half) */
+.arena-transcript-card.has-active-deadlock-compromise {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  min-height: 520px !important;
+  max-height: calc(100vh - 190px) !important;
+  overflow: hidden !important;
+}
+
+.arena-transcript-card.has-active-deadlock-compromise .arena-transcript-body {
+  flex: 1 1 50% !important;
+  height: 50% !important;
+  max-height: 50% !important;
+  min-height: 0 !important;
+  padding: 10px 16px !important;
+  gap: 8px !important;
+  overflow-y: auto !important;
+}
+
+.arena-transcript-card.has-active-deadlock-compromise .arena-deadlock-card {
+  flex: 1 1 50% !important;
+  height: 50% !important;
+  max-height: 50% !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  padding: 12px 18px 14px !important;
+}
+
+/* Compact message styling in transcript during compromise so at least 2 messages fit comfortably */
+.arena-transcript-card.has-active-deadlock-compromise .arena-orchestrator-row {
+  margin-bottom: 2px !important;
+}
+
+.arena-transcript-card.has-active-deadlock-compromise .arena-orchestrator-box {
+  padding: 6px 10px !important;
+  font-size: 0.80rem !important;
+}
+
+.arena-transcript-card.has-active-deadlock-compromise .arena-orchestrator-text {
+  font-size: 0.80rem !important;
+  line-height: 1.32 !important;
+  margin-top: 3px !important;
+}
+
+.arena-transcript-card.has-active-deadlock-compromise .arena-message-bubble {
+  padding: 6px 10px !important;
+  font-size: 0.80rem !important;
+}
+
+.arena-transcript-card.has-active-deadlock-compromise .arena-message-row {
+  margin-bottom: 4px !important;
+}
+
+.arena-transcript-card.has-active-deadlock-compromise .arena-round-group {
+  gap: 6px !important;
+  margin-bottom: 6px !important;
+}
+
+.arena-transcript-card.has-active-deadlock-compromise .arena-round-divider {
+  margin: 2px 0 !important;
+}
+
+.arena-transcript-card.has-active-deadlock-compromise .arena-round-pill {
+  font-size: 0.70rem !important;
+  padding: 2px 8px !important;
+}
+
+.arena-transcript-card.has-active-deadlock-compromise .arena-messages-stream {
+  gap: 6px !important;
+}
+
 .arena-deadlock-card {
   margin: 0;
-  padding: 10px 16px 12px;
+  padding: 12px 18px 14px;
   background: #fffbeb;
   border-top: 2px solid #f59e0b;
   border-left: none;
@@ -4366,7 +4456,7 @@
   box-shadow: 0 -4px 16px rgba(245, 158, 11, 0.10);
   transition: all 0.2s ease-in-out;
   overflow-y: auto;
-  max-height: 44vh;
+  max-height: 48vh;
   flex-shrink: 0;
   scrollbar-width: thin;
   scrollbar-color: #f59e0b #fef3c7;

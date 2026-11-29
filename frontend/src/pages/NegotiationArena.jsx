@@ -175,7 +175,7 @@ const getFormattedAgentTitle = (agentOrMsg, target = 'transcript') => {
  */
 const formatOrchestratorMessage = (text) => {
   if (!text) return '';
-  return text
+  let formatted = text
     .replace(/\[DEADLOCK_COMPROMISE_ATTEMPTED\]\s*/gi, '')
     .replace(/Purchasing Manager vs Sales Representative/gi, 'Buyer (Procurement Director) vs Seller (Sales Account Executive)')
     .replace(/Awaiting opening move from Purchasing Manager/gi, 'Awaiting opening move from Buyer (Procurement Director)')
@@ -184,6 +184,21 @@ const formatOrchestratorMessage = (text) => {
     .replace(/Awaiting opening move from Hiring Manager/gi, 'Awaiting opening move from Recruiter (Hiring Director)')
     .replace(/Awaiting opening move from Hiring Recruiter/gi, 'Awaiting opening move from Recruiter (Hiring Director)')
     .replace(/Department A Representative vs Department B Representative/gi, 'Engineering Lead (VP of Engineering) vs Marketing Lead (Chief Marketing Officer)');
+
+  // Shorten verbose compromise proposal in transcript so at least 2 messages fit clearly
+  if (formatted.includes('ORCHESTRATOR COMPROMISE PROPOSAL:') || formatted.includes('Terms & Conditions:')) {
+    if (formatted.includes('Terms & Conditions:')) {
+      formatted = formatted.split('Terms & Conditions:')[0].trim();
+    }
+    formatted = formatted.replace(/^ORCHESTRATOR COMPROMISE PROPOSAL:\s*/i, '⚖️ Compromise Proposal: ');
+  }
+
+  // Shorten deadlock instruction message to keep transcript compact
+  if (formatted.includes('The negotiation has reached a deadlock. The Orchestrator has proposed a compromise offer.')) {
+    formatted = 'Deadlock reached. Orchestrator proposed a compromise below. Review terms to ACCEPT, REJECT, or COUNTER-OFFER.';
+  }
+
+  return formatted;
 };
 
 /**
@@ -1674,7 +1689,7 @@ const NegotiationArena = () => {
           ======================================================================== */}
       <div className="arena-main-grid">
         {/* LEFT COLUMN: Negotiation Transcript */}
-        <div className="arena-transcript-card">
+        <div className={`arena-transcript-card ${isPracticeMode && Boolean(simulation?.deadlock_resolution?.active) && !isTerminated ? 'has-active-deadlock-compromise' : ''}`}>
           {/* Card Header */}
           <div className="arena-transcript-header">
             <div className="arena-transcript-title-wrap">
