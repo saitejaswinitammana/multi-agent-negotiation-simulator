@@ -1712,8 +1712,8 @@
   .arena-transcript-body {
     flex: none !important;
     height: auto !important;
-    max-height: 300px !important;
-    min-height: 130px !important;
+    max-height: 220px !important;
+    min-height: 120px !important;
     overflow-y: auto !important;
     overscroll-behavior: auto !important;
     overscroll-behavior-y: auto !important;
@@ -4172,8 +4172,8 @@
   .arena-transcript-body {
     flex: none !important;
     height: auto !important;
-    max-height: 260px !important;
-    min-height: 110px !important;
+    max-height: 200px !important;
+    min-height: 100px !important;
     overflow-y: auto !important;
     overscroll-behavior: auto !important;
     overscroll-behavior-y: auto !important;

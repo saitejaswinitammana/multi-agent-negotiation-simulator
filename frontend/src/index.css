@@ -80,7 +80,7 @@
 
 html {
   scroll-behavior: smooth;
-  overflow-y: auto;
+  overflow-y: scroll;
   overflow-x: hidden;
 }
 
@@ -93,7 +93,7 @@ body {
   min-height: 100vh;
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
+  overflow: visible;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -840,17 +840,19 @@ body {
 @media (max-width: 860px) {
   html {
     overflow-x: hidden !important;
-    overflow-y: auto !important;
+    overflow-y: scroll !important;
     height: auto !important;
     min-height: 100% !important;
     -webkit-overflow-scrolling: touch !important;
   }
 
   body {
-    overflow-x: hidden !important;
+    overflow: visible !important;
+    overflow-x: visible !important;
     overflow-y: visible !important;
     height: auto !important;
     min-height: 100% !important;
+    position: relative !important;
     -webkit-overflow-scrolling: touch !important;
   }
 
@@ -878,7 +880,7 @@ body {
   .app-container {
     width: 100% !important;
     max-width: 100% !important;
-    min-height: 0 !important;
+    min-height: 100% !important;
     height: auto !important;
     overflow: visible !important;
     align-items: flex-start !important;
@@ -890,7 +892,7 @@ body {
     max-width: 100% !important;
     min-width: 0 !important;
     flex: 1 1 auto !important;
-    min-height: 0 !important;
+    min-height: 100% !important;
     height: auto !important;
     overflow: visible !important;
   }
@@ -901,7 +903,7 @@ body {
     box-sizing: border-box !important;
     flex: none !important;
     height: auto !important;
-    min-height: 0 !important;
+    min-height: auto !important;
     overflow: visible !important;
   }
 
