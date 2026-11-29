@@ -498,6 +498,25 @@ await test('13. Compromise proposal is attempted before final deadlock', async (
     assert.strictEqual(acceptResult.simulation.status, 'AGREEMENT_REACHED');
     assert.strictEqual(acceptResult.deadlockResolution.active, false);
     assert.strictEqual(acceptResult.deadlockResolution.final_outcome, 'AGREEMENT_REACHED');
+
+    // Reject action concludes immediately in DEADLOCK
+    const rejectSim = await orchestratorService.initializeSimulation({
+      scenarioId: 'job-offer',
+      maxRounds: 10,
+      customAgents: [
+        { id: 'recruiter', role: 'Hiring Director', personality: 'Collaborative' },
+        { id: 'candidate', role: 'Job Candidate', personality: 'Human', is_human: true },
+      ],
+    });
+    await orchestratorService.initiateDeadlockResolution(rejectSim.id, { reason: 'Impasse' });
+    const rejectResult = await orchestratorService.handleDeadlockAction(rejectSim.id, {
+      action: 'REJECT',
+      sender_role: 'Job Candidate',
+      message: 'I decline the proposed compromise offer',
+    });
+    assert.strictEqual(rejectResult.simulation.status, 'DEADLOCK', 'Rejecting deadlock compromise must conclude negotiation in DEADLOCK');
+    assert.strictEqual(rejectResult.deadlockResolution.active, false);
+    assert.strictEqual(rejectResult.deadlockResolution.final_outcome, 'DEADLOCK');
   });
 
   await test('16. Universal Deadlock Resolution: Fully automated AI resolution in Simulation Mode', async () => {

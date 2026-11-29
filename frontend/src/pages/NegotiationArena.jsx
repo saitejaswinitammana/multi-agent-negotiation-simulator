@@ -361,16 +361,16 @@ const NegotiationArena = () => {
     if (!simulation?.id || deadlockSubmitting) return;
     setDeadlockSubmitting(true);
     try {
-      const attempts = simulation.deadlock_resolution?.counter_offer_attempts || 0;
-      const confirmDeadlock = attempts >= 2;
       const updated = await sendDeadlockAction(simulation.id, {
         action: 'REJECT',
         sender_role: humanAgent?.role || 'Human Participant',
-        message: 'I reject the compromise proposal.',
-        confirmDeadlock,
+        message: 'I decline the proposed compromise offer.',
+        confirmDeadlock: true,
       });
       if (updated) {
         setSimulation(updated);
+        setIsDeadlockCounterOpen(false);
+        setIsPaused(true);
       }
     } catch (err) {
       console.error('Deadlock reject error:', err);

@@ -898,7 +898,7 @@ class OrchestratorAgent {
     }
 
     // -------------------------------------------------------------
-    // Option B: REJECT OFFER
+    // Option B: REJECT OFFER (Immediately concludes in Deadlock)
     // -------------------------------------------------------------
     if (normalizedAction === 'REJECT' || normalizedAction === 'DEADLOCK_REJECT') {
       await db.addMessage({
@@ -914,64 +914,61 @@ class OrchestratorAgent {
 
       await db.updateAgent(simulationId, humanAgent.role, {
         stance: 'Firm',
+        agent_status: 'Rejected',
       });
 
-      const remainingAttempts = 2 - resolution.counter_offer_attempts;
+      // Conclude immediately in DEADLOCK
+      resolution.active = false;
+      resolution.status = 'FAILED';
+      resolution.final_outcome = 'DEADLOCK';
 
-      if (!confirmDeadlock && remainingAttempts > 0) {
-        resolution.status = 'AWAITING_DECISION';
-
-        await db.addMessage({
-          simulation_id: simulationId,
-          round_number: sim.current_round,
-          sender_type: 'ORCHESTRATOR',
-          sender_name: this.name,
-          sender_role: this.role,
-          message: `Compromise proposal was declined. You have ${remainingAttempts} counter-offer attempt(s) remaining to table a revised proposal, or you may conclude the negotiation in Deadlock.`,
-          action: 'STATUS',
+      for (const aiAgent of aiAgents) {
+        await db.updateAgent(simulationId, aiAgent.role, {
+          stance: 'Firm',
+          agent_status: 'Rejected',
         });
-
-        await db.updateSimulation(simulationId, { deadlock_resolution: resolution });
-
-        return {
-          simulation: await db.getSimulation(simulationId),
-          deadlockResolution: resolution,
-          message: `Compromise rejected. ${remainingAttempts} counter-offer attempts remaining.`,
-        };
-      } else {
-        // Conclude in DEADLOCK
-        resolution.active = false;
-        resolution.status = 'FAILED';
-        resolution.final_outcome = 'DEADLOCK';
-
-        for (const aiAgent of aiAgents) {
-          await db.updateAgent(simulationId, aiAgent.role, {
-            stance: 'Firm',
-          });
-        }
-
-        await db.updateSimulation(simulationId, {
-          status: 'DEADLOCK',
-          deadlock_reason: 'Human participant declined the compromise proposal and did not submit a counter-offer.',
-          deadlock_resolution: resolution,
-        });
-
-        await db.addMessage({
-          simulation_id: simulationId,
-          round_number: sim.current_round,
-          sender_type: 'ORCHESTRATOR',
-          sender_name: this.name,
-          sender_role: this.role,
-          message: `Negotiation ended in Deadlock. The compromise offer was declined without further counter-offers. No agreement was reached.`,
-          action: 'STATUS',
-        });
-
-        return {
-          simulation: await db.getSimulation(simulationId),
-          deadlockResolution: resolution,
-          message: 'Negotiation concluded in Deadlock.',
-        };
       }
+
+      await db.updateSimulation(simulationId, {
+        status: 'DEADLOCK',
+        agreement_likelihood: 0,
+        deadlock_reason: 'Human participant declined the compromise proposal. Negotiation ended in Deadlock.',
+        deadlock_resolution: resolution,
+      });
+
+      await db.addMessage({
+        simulation_id: simulationId,
+        round_number: sim.current_round,
+        sender_type: 'ORCHESTRATOR',
+        sender_name: this.name,
+        sender_role: this.role,
+        message: `Negotiation ended in Deadlock. The compromise offer was declined. No agreement was reached.`,
+        action: 'STATUS',
+      });
+
+      // Calculate scorecard and post-summary for completed deadlock
+      const completedSimulation = await db.getSimulation(simulationId);
+      try {
+        const scorecard = calculateResolutionScore(completedSimulation);
+        let post_summary = null;
+        try {
+          post_summary = generatePostInteractionSummary(completedSimulation);
+        } catch (sumErr) {
+          console.warn('[SummaryAgent] Failed to generate summary on deadlock reject:', sumErr.message);
+        }
+        await db.updateSimulation(simulationId, {
+          scorecard,
+          ...(post_summary ? { post_summary } : {}),
+        });
+      } catch (scoreErr) {
+        console.warn('[ResolutionScoring] Failed to calculate score on deadlock reject:', scoreErr.message);
+      }
+
+      return {
+        simulation: await db.getSimulation(simulationId),
+        deadlockResolution: resolution,
+        message: 'Negotiation concluded in Deadlock.',
+      };
     }
 
     // -------------------------------------------------------------
@@ -1559,7 +1556,7 @@ class OrchestratorAgent {
       sim.is_practice === true;
 
     if (sim.deadlock_resolution?.active) {
-      if (customMove && (customMove.isDeadlockAction || customMove.action?.startsWith('DEADLOCK_'))) {
+      if (customMove && (customMove.isDeadlockAction || customMove.action?.startsWith('DEADLOCK_') || customMove.action === 'REJECT' || customMove.action === 'ACCEPT')) {
         return await this.handleDeadlockAction(simulationId, customMove);
       }
       if (humanCount > 0 && !customMove) {

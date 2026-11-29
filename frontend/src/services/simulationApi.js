@@ -1408,52 +1408,41 @@ function handleLocalDeadlockAction(simulationId, payload) {
       sender_type: 'HUMAN',
       sender_name: 'You',
       sender_role: sender_role || humanAgent?.role || 'Human Participant',
-      message: message || 'I reject the compromise proposal.',
+      message: message || 'I decline the proposed compromise offer.',
       action: 'REJECT',
       timestamp_label: timeStr,
     });
 
     if (humanAgent) {
       humanAgent.stance = 'Firm';
+      humanAgent.agent_status = 'Rejected';
     }
 
-    if (confirmDeadlock || resolution.counter_offer_attempts >= resolution.max_counter_offers) {
-      messages.push({
-        id: `msg_deadlock_final_${Date.now()}`,
-        round_number: sim.current_round,
-        sender_type: 'ORCHESTRATOR',
-        sender_name: 'Orchestrator Agent',
-        sender_role: 'Orchestrator',
-        message: 'The compromise proposal was rejected. Negotiation terminated in Deadlock.',
-        action: 'STATUS',
-        timestamp_label: timeStr,
-      });
+    messages.push({
+      id: `msg_deadlock_final_${Date.now()}`,
+      round_number: sim.current_round,
+      sender_type: 'ORCHESTRATOR',
+      sender_name: 'Orchestrator Agent',
+      sender_role: 'Orchestrator',
+      message: 'Negotiation ended in Deadlock. The compromise offer was declined. No agreement was reached.',
+      action: 'STATUS',
+      timestamp_label: timeStr,
+    });
 
-      resolution.active = false;
-      resolution.status = 'DEADLOCK';
-      resolution.final_outcome = 'DEADLOCK';
+    resolution.active = false;
+    resolution.status = 'DEADLOCK';
+    resolution.final_outcome = 'DEADLOCK';
 
-      if (humanAgent) humanAgent.agent_status = 'Rejected';
-      aiAgents.forEach((a) => {
-        a.stance = 'Firm';
-        a.agent_status = 'Rejected';
-      });
+    aiAgents.forEach((a) => {
+      a.stance = 'Firm';
+      a.agent_status = 'Rejected';
+    });
 
-      const updated = {
-        ...sim,
-        status: 'DEADLOCK',
-        agreement_likelihood: 0,
-        deadlock_resolution: resolution,
-        agents,
-        messages,
-      };
-      localSimulationsCache.set(simulationId, updated);
-      return updated;
-    }
-
-    resolution.status = 'REJECTED_AWAITING_COUNTER';
     const updated = {
       ...sim,
+      status: 'DEADLOCK',
+      agreement_likelihood: 0,
+      deadlock_reason: 'Human participant declined the compromise proposal. Negotiation ended in Deadlock.',
       deadlock_resolution: resolution,
       agents,
       messages,
