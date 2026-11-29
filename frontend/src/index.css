@@ -80,7 +80,7 @@
 
 html {
   scroll-behavior: smooth;
-  overflow-y: auto;
+  overflow-y: scroll;
   overflow-x: hidden;
 }
 
@@ -93,7 +93,7 @@ body {
   min-height: 100vh;
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
+  overflow: visible;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -838,19 +838,48 @@ body {
 
 /* Responsive */
 @media (max-width: 860px) {
-  /* On mobile: body overflow-x:hidden creates a BFC scroll container that
-     steals window scroll. Switch to overflow-x:clip which clips visually
-     WITHOUT creating a new scroll container, so window scrolls normally. */
-  html, body {
-    overflow-x: clip !important;
-    overflow-y: auto !important;
+  html {
+    overflow-x: hidden !important;
+    overflow-y: scroll !important;
     height: auto !important;
     min-height: 100% !important;
+    scroll-behavior: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: thin !important;
+    scrollbar-color: #cbd5e1 transparent !important;
+  }
+
+  html::-webkit-scrollbar {
+    width: 6px !important;
+  }
+
+  html::-webkit-scrollbar-track {
+    background: transparent !important;
+  }
+
+  html::-webkit-scrollbar-thumb {
+    background: #cbd5e1 !important;
+    border-radius: 9999px !important;
+  }
+
+  [data-theme="dark"] html::-webkit-scrollbar-thumb {
+    background: #334155 !important;
+  }
+
+  body {
+    overflow: visible !important;
+    overflow-x: visible !important;
+    overflow-y: visible !important;
+    height: auto !important;
+    min-height: 100% !important;
+    position: relative !important;
+    -webkit-overflow-scrolling: touch !important;
   }
 
   #root {
     height: auto !important;
     min-height: 100% !important;
+    overflow: visible !important;
   }
 
   .sidebar {
@@ -871,8 +900,9 @@ body {
   .app-container {
     width: 100% !important;
     max-width: 100% !important;
-    /* No min-height:100vh lock on mobile — let content define height */
-    min-height: 0 !important;
+    min-height: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
     align-items: flex-start !important;
   }
 
@@ -882,19 +912,19 @@ body {
     max-width: 100% !important;
     min-width: 0 !important;
     flex: 1 1 auto !important;
-    /* Remove the 100vh lock so window can scroll past the fold */
-    min-height: 0 !important;
+    min-height: 100% !important;
     height: auto !important;
+    overflow: visible !important;
   }
 
   .page-container {
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
-    /* flex:none stops page-container from flex-growing to fill main-wrapper */
     flex: none !important;
     height: auto !important;
-    min-height: 0 !important;
+    min-height: auto !important;
+    overflow: visible !important;
   }
 
   .app-header {

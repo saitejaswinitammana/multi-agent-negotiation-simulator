@@ -1390,7 +1390,10 @@
     padding-bottom: 80px !important;
   }
 
-  .arena-page-wrapper {
+  .arena-page-wrapper,
+  .arena-page-wrapper.fullscreen {
+    position: static !important;
+    inset: auto !important;
     height: auto !important;
     max-height: none !important;
     overflow: visible !important;
@@ -1434,7 +1437,8 @@
     max-height: 360px !important;
     min-height: 150px !important;
     overflow-y: auto !important;
-    overscroll-behavior-y: contain !important;
+    overscroll-behavior: auto !important;
+    overscroll-behavior-y: auto !important;
     -webkit-overflow-scrolling: touch !important;
   }
 
@@ -1485,6 +1489,16 @@
     min-height: auto !important;
     max-height: none !important;
     overflow: visible !important;
+  }
+
+  .arena-page-wrapper,
+  .arena-page-wrapper.fullscreen {
+    position: static !important;
+    inset: auto !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    min-height: auto !important;
   }
 
   /* Outcome Banner on Mobile - Matches reference compact banner */
@@ -1711,10 +1725,11 @@
   .arena-transcript-body {
     flex: none !important;
     height: auto !important;
-    max-height: 300px !important;
-    min-height: 130px !important;
+    max-height: 220px !important;
+    min-height: 120px !important;
     overflow-y: auto !important;
-    overscroll-behavior-y: contain !important;
+    overscroll-behavior: auto !important;
+    overscroll-behavior-y: auto !important;
     -webkit-overflow-scrolling: touch !important;
     padding: 10px 8px !important;
   }
@@ -1961,11 +1976,17 @@
   .arena-side-card {
     border-radius: 14px !important;
     padding: 14px !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
   }
 
   .arena-coach-card {
     border-radius: 14px !important;
     padding: 14px !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
   }
 
   .arena-agent-item-card {
@@ -4070,6 +4091,16 @@
     overflow: visible !important;
   }
 
+  .arena-page-wrapper,
+  .arena-page-wrapper.fullscreen {
+    position: static !important;
+    inset: auto !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    min-height: auto !important;
+  }
+
   .arena-header-banner {
     padding: 10px 6px 8px !important;
     gap: 8px !important;
@@ -4164,10 +4195,11 @@
   .arena-transcript-body {
     flex: none !important;
     height: auto !important;
-    max-height: 260px !important;
-    min-height: 110px !important;
+    max-height: 200px !important;
+    min-height: 100px !important;
     overflow-y: auto !important;
-    overscroll-behavior-y: contain !important;
+    overscroll-behavior: auto !important;
+    overscroll-behavior-y: auto !important;
     -webkit-overflow-scrolling: touch !important;
   }
 
