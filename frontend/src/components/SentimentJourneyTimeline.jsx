@@ -43,6 +43,13 @@ export default function SentimentJourneyTimeline({
   // Compute trajectory analysis memoized
   const trajectory = useMemo(() => {
     if (!simulation) return null;
+    const isDeadlock =
+      simulation.status === 'DEADLOCK' ||
+      Boolean(simulation.deadlock_reason) ||
+      simulation.deadlock_resolution?.final_outcome === 'DEADLOCK' ||
+      Boolean(simulation.deadlock_resolution?.active) ||
+      simulation.agreement?.outcome === 'DEADLOCK';
+
     return analyzeTrajectory(simulation.messages || [], {
       scenarioId: simulation.scenario_id,
       agents: simulation.agents || [],
@@ -50,6 +57,10 @@ export default function SentimentJourneyTimeline({
       maxRounds: simulation.max_rounds || 10,
       currentRound: simulation.current_round,
       practiceUserRole,
+      status: simulation.status,
+      deadlock_reason: simulation.deadlock_reason || simulation.deadlock_resolution?.reason,
+      deadlock_resolution: simulation.deadlock_resolution,
+      isDeadlock,
     });
   }, [simulation, practiceUserRole]);
 
@@ -541,8 +552,22 @@ export default function SentimentJourneyTimeline({
 
           <div className="summary-col">
             <span className="summary-label">Consensus Convergence</span>
-            <span className="summary-val text-emerald-400">
-              {convergencePoint ? `Locked at Round ${convergencePoint.round}` : summary.hasAgreement ? 'Agreement Reached' : 'Ongoing'}
+            <span
+              className={`summary-val ${
+                summary.isDeadlock
+                  ? 'text-rose-400'
+                  : convergencePoint || summary.hasAgreement
+                  ? 'text-emerald-400'
+                  : 'text-amber-400'
+              }`}
+            >
+              {summary.isDeadlock
+                ? 'None (Deadlock Impasse)'
+                : convergencePoint
+                ? `Locked at Round ${convergencePoint.round}`
+                : summary.hasAgreement
+                ? 'Agreement Reached'
+                : 'Ongoing'}
             </span>
           </div>
         </div>

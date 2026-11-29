@@ -596,13 +596,13 @@
 /* Transcript Body */
 .arena-transcript-body {
   flex: 1;
-  min-height: 0;
+  min-height: 290px;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 20px 24px;
+  padding: 18px 22px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 14px;
   background: #ffffff;
   scroll-behavior: smooth;
   scrollbar-width: thin;
@@ -1439,8 +1439,8 @@
   }
 
   .arena-page-wrapper.mode-practice .arena-transcript-body {
-    max-height: 180px !important;
-    min-height: 90px !important;
+    max-height: 250px !important;
+    min-height: 175px !important;
   }
 
   .arena-page-wrapper.mode-simulation .arena-transcript-body {
@@ -1720,8 +1720,8 @@
   }
 
   .arena-page-wrapper.mode-practice .arena-transcript-body {
-    max-height: 155px !important;
-    min-height: 80px !important;
+    max-height: 230px !important;
+    min-height: 165px !important;
   }
 
   .arena-page-wrapper.mode-simulation .arena-transcript-body {
@@ -4172,8 +4172,8 @@
   }
 
   .arena-page-wrapper.mode-practice .arena-transcript-body {
-    max-height: 130px !important;
-    min-height: 70px !important;
+    max-height: 210px !important;
+    min-height: 150px !important;
   }
 
   .arena-page-wrapper.mode-practice .arena-human-dock {
@@ -4324,7 +4324,7 @@
 
 .arena-deadlock-card {
   margin: 0;
-  padding: 16px 20px 20px;
+  padding: 10px 16px 12px;
   background: #fffbeb;
   border-top: 2px solid #f59e0b;
   border-left: none;
@@ -4334,7 +4334,7 @@
   box-shadow: 0 -4px 16px rgba(245, 158, 11, 0.10);
   transition: all 0.2s ease-in-out;
   overflow-y: auto;
-  max-height: 58vh;
+  max-height: 44vh;
   flex-shrink: 0;
   scrollbar-width: thin;
   scrollbar-color: #f59e0b #fef3c7;
@@ -4368,8 +4368,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
-  padding-bottom: 10px;
+  margin-bottom: 6px;
+  padding-bottom: 6px;
   border-bottom: 1px solid #fde68a;
 }
 
@@ -4380,18 +4380,18 @@
 .arena-deadlock-header-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .arena-deadlock-title {
-  font-size: 0.98rem;
+  font-size: 0.92rem;
   font-weight: 800;
   color: #92400e;
   letter-spacing: -0.01em;
   margin: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 [data-theme="dark"] .arena-deadlock-title {
@@ -4399,16 +4399,16 @@
 }
 
 .arena-deadlock-attempt-badge {
-  font-size: 0.76rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  padding: 4px 10px;
+  padding: 3px 8px;
   border-radius: 999px;
   background: #fef3c7;
   color: #b45309;
   border: 1px solid #fde68a;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .arena-deadlock-attempt-badge.attempt-warning {
@@ -4432,9 +4432,9 @@
 .arena-deadlock-compromise-details {
   background: #ffffff;
   border: 1px solid #fcd34d;
-  border-radius: 10px;
-  padding: 12px 14px;
-  margin-bottom: 14px;
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin-bottom: 6px;
 }
 
 [data-theme="dark"] .arena-deadlock-compromise-details {
@@ -4443,11 +4443,11 @@
 }
 
 .arena-deadlock-summary-text {
-  font-size: 0.88rem;
+  font-size: 0.80rem;
   font-weight: 600;
   color: #1e293b;
-  margin: 0 0 8px 0;
-  line-height: 1.45;
+  margin: 0 0 4px 0;
+  line-height: 1.35;
 }
 
 [data-theme="dark"] .arena-deadlock-summary-text {
@@ -4456,19 +4456,19 @@
 
 .arena-deadlock-terms-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 8px;
-  margin-top: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 6px;
+  margin-top: 4px;
 }
 
 .arena-deadlock-term-item {
   display: flex;
   flex-direction: column;
   background: #f8fafc;
-  padding: 6px 10px;
+  padding: 4px 8px;
   border-radius: 6px;
   border: 1px solid #e2e8f0;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
 }
 
 [data-theme="dark"] .arena-deadlock-term-item {
@@ -4480,12 +4480,13 @@
   font-weight: 600;
   color: #64748b;
   text-transform: capitalize;
+  font-size: 0.68rem;
 }
 
 .arena-deadlock-term-val {
   font-weight: 700;
   color: #0f172a;
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
 [data-theme="dark"] .arena-deadlock-term-val {
@@ -4495,16 +4496,16 @@
 .arena-deadlock-instruction-banner {
   background: #f0fdf4;
   border: 1px solid #86efac;
-  border-radius: 8px;
-  padding: 10px 14px;
-  margin-bottom: 14px;
-  font-size: 0.86rem;
+  border-radius: 6px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  font-size: 0.78rem;
   color: #166534;
   font-weight: 600;
-  line-height: 1.45;
+  line-height: 1.35;
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 6px;
 }
 
 [data-theme="dark"] .arena-deadlock-instruction-banner {
@@ -4516,7 +4517,7 @@
 .arena-deadlock-actions-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -4524,10 +4525,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  font-size: 0.86rem;
+  gap: 6px;
+  font-size: 0.80rem;
   font-weight: 700;
-  padding: 9px 16px;
+  padding: 7px 14px;
   border-radius: 8px;
   border: none;
   cursor: pointer;

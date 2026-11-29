@@ -476,3 +476,113 @@ test('Test 2.4 (Practice Mode - 3-Party Project Budget Sync)', () => {
   }
 });
 
+/**
+ * Test 2.5 (Deadlock Impasse & Rigid Standoff Trajectory - Simulation & Practice Mode)
+ * When a participant repeatedly submits the same offer across multiple rounds
+ * and the counterpart rejects or deadlock is declared:
+ * 1) NO false consensus convergence star or point must be generated.
+ * 2) Tension points must be recorded and peak tension must be detected.
+ * 3) Trajectory arc must be Contested Standoff (High Rigidity).
+ * 4) Scores must reflect tension rather than climbing to +0.85.
+ */
+test('Test 2.5 (Deadlock Impasse & Rigid Standoff Trajectory - Simulation & Practice Mode)', () => {
+  const deadlockPracticeMessages = [
+    {
+      round_number: 1,
+      sender_type: 'HUMAN',
+      sender_role: 'Job Candidate',
+      sender_name: 'Human Candidate',
+      message: 'I propose ₹2,00,000 base salary.',
+      offer_value: 200000,
+      action: 'OFFER',
+    },
+    {
+      round_number: 1,
+      sender_type: 'AGENT',
+      sender_role: 'Hiring Director',
+      sender_name: 'Recruiter',
+      personality: 'Collaborative',
+      message: 'We can offer ₹1,54,200 with standard benefits.',
+      offer_value: 154200,
+      action: 'COUNTER_OFFER',
+    },
+    {
+      round_number: 2,
+      sender_type: 'HUMAN',
+      sender_role: 'Job Candidate',
+      sender_name: 'Human Candidate',
+      message: '₹2,00,000 is my firm requirement.',
+      offer_value: 200000, // repeated offer
+      action: 'COUNTER_OFFER',
+    },
+    {
+      round_number: 2,
+      sender_type: 'AGENT',
+      sender_role: 'Hiring Director',
+      sender_name: 'Recruiter',
+      personality: 'Collaborative',
+      message: 'We cannot meet ₹2,00,000. Our ceiling is ₹1,64,000.',
+      offer_value: 164000,
+      action: 'COUNTER_OFFER',
+    },
+    {
+      round_number: 3,
+      sender_type: 'HUMAN',
+      sender_role: 'Job Candidate',
+      sender_name: 'Human Candidate',
+      message: 'I still insist on ₹2,00,000.',
+      offer_value: 200000, // repeated 3rd time
+      action: 'COUNTER_OFFER',
+    },
+    {
+      round_number: 3,
+      sender_type: 'AGENT',
+      sender_role: 'Hiring Director',
+      sender_name: 'Recruiter',
+      personality: 'Collaborative',
+      message: 'I decline this proposal as it exceeds our maximum budget ceiling.',
+      action: 'REJECT',
+    },
+    {
+      round_number: 3,
+      sender_type: 'ORCHESTRATOR',
+      sender_role: 'Orchestrator Agent',
+      message: 'Deadlock detected: A participant repeated the same offer without making any concession.',
+      action: 'DEADLOCK',
+    },
+  ];
+
+  const trajectory = analyzeTrajectory(deadlockPracticeMessages, {
+    scenarioId: 'job-offer',
+    maxRounds: 3,
+    status: 'DEADLOCK',
+    deadlock_reason: 'A participant repeated the same offer without making any concession.',
+    practiceUserRole: 'Job Candidate',
+  });
+
+  // 1. Assert NO convergence point exists (no false yellow star)
+  assert.equal(trajectory.convergencePoint, null, 'Must NOT generate a convergence point in a deadlock');
+
+  // 2. Assert tension points are recorded
+  assert.ok(trajectory.tensionPoints.length > 0, 'Must record tension points during a deadlock');
+  assert.ok(trajectory.summary.peakTensionRound !== null, 'Peak tension round must be detected');
+  assert.ok(typeof trajectory.summary.peakTensionScore === 'number', 'Peak tension score must be a number');
+  assert.ok(trajectory.summary.peakTensionScore <= -0.30, 'Peak tension score must be in negative tension territory');
+
+  // 3. Assert trajectory overall arc reflects standoff
+  assert.equal(trajectory.summary.overallArc, 'Contested Standoff (High Rigidity)');
+
+  // 4. Assert curves do not falsely reach +0.85
+  const candidateCurve = trajectory.agentCurves.find((c) => c.role === 'Job Candidate' || c.isHuman);
+  const recruiterCurve = trajectory.agentCurves.find((c) => c.role === 'Hiring Director');
+  assert.ok(candidateCurve, 'Candidate curve must exist');
+  assert.ok(recruiterCurve, 'Recruiter curve must exist');
+
+  const finalCandidatePoint = candidateCurve.points[candidateCurve.points.length - 1];
+  const finalRecruiterPoint = recruiterCurve.points[recruiterCurve.points.length - 1];
+
+  assert.ok(finalCandidatePoint.score <= 0.0, 'Candidate repeated offer must dip into firm/negative territory');
+  assert.ok(finalRecruiterPoint.score <= 0.0, 'Recruiter final score on rejection/deadlock must be negative');
+  assert.notEqual(finalRecruiterPoint.score, 0.85, 'Recruiter must not falsely reach +0.85 on deadlock');
+});
+

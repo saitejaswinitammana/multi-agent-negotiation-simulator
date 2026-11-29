@@ -134,8 +134,27 @@ function extractWords(text = '') {
 /**
  * Infers human stance based on action, message text, and offer context
  */
-export function inferHumanStance(messageObj = {}, roundNumber = 1, isOpening = false) {
+export function inferHumanStance(messageObj = {}, roundNumber = 1, isOpening = false, context = {}) {
+  const action = (messageObj.action || '').toUpperCase();
+  const text = (messageObj.message || messageObj.text || '').toLowerCase();
+
+  // If explicit action is ACCEPT, they agreed
+  if (action === 'ACCEPT' || (!context.isDeadlock && (text.includes('agree') || text.includes('accept the deal')))) {
+    return HUMAN_STANCES.AGREED;
+  }
+
+  // If explicit action is REJECT, or deadlock occurred, or repeated unchanged offer with no concessions
+  if (action === 'REJECT' || text.includes('reject') || text.includes('unacceptable') || text.includes('cannot accept') || context.isDeadlock) {
+    return HUMAN_STANCES.FIRM;
+  }
+  if (context.repeatedUnchangedOffer && roundNumber > 1) {
+    return HUMAN_STANCES.FIRM;
+  }
+
+  // If stance was already explicitly provided (e.g. from tests or metadata)
   if (messageObj.stance && HUMAN_STANCE_PROFILES[messageObj.stance]) {
+    // If context is deadlock or action is reject, FIRM takes precedence
+    if (context.isDeadlock || action === 'REJECT') return HUMAN_STANCES.FIRM;
     return messageObj.stance;
   }
 
@@ -146,14 +165,6 @@ export function inferHumanStance(messageObj = {}, roundNumber = 1, isOpening = f
   if (rawStance.includes('agreed') || rawStance.includes('accept')) return HUMAN_STANCES.AGREED;
   if (rawStance.includes('dialogue') || rawStance.includes('negotiat')) return HUMAN_STANCES.IN_DIALOGUE;
 
-  const action = (messageObj.action || '').toUpperCase();
-  if (action === 'ACCEPT') return HUMAN_STANCES.AGREED;
-  if (action === 'REJECT') return HUMAN_STANCES.FIRM;
-
-  const text = (messageObj.message || messageObj.text || '').toLowerCase();
-  if (text.includes('agree') || text.includes('accept') || text.includes('deal')) {
-    return HUMAN_STANCES.AGREED;
-  }
   if (text.includes('compromise') || text.includes('meet in the middle') || text.includes('concession') || text.includes('can offer')) {
     return HUMAN_STANCES.COMPROMISING;
   }
@@ -182,6 +193,8 @@ export function scoreMessageSentiment(messageObj = {}, context = {}) {
     maxRounds = 10,
     isFinalRound = false,
     hasAgreement = false,
+    isDeadlock = false,
+    repeatedUnchangedOffer = false,
     prevScore = null,
     concessionDelta = 0,
   } = context;
@@ -208,7 +221,10 @@ export function scoreMessageSentiment(messageObj = {}, context = {}) {
 
   // 1. Practice Mode Human Specific Stance Logic
   if (isHuman) {
-    const humanStance = inferHumanStance(messageObj, roundNumber, roundNumber === 1 && !text);
+    const humanStance = inferHumanStance(messageObj, roundNumber, roundNumber === 1 && !text, {
+      isDeadlock,
+      repeatedUnchangedOffer,
+    });
     const profile = HUMAN_STANCE_PROFILES[humanStance] || HUMAN_STANCE_PROFILES[HUMAN_STANCES.IN_DIALOGUE];
 
     let wordToneAdjust = 0;
@@ -217,10 +233,25 @@ export function scoreMessageSentiment(messageObj = {}, context = {}) {
       if (TENSE_HOSTILE_LEXICON.includes(w)) wordToneAdjust -= 0.05;
     });
 
-    const emotionalTone = clamp(profile.emotionalTone + wordToneAdjust, -1.0, 1.0);
-    const stanceRigidity = clamp(profile.stanceRigidity, 0.0, 1.0);
-    const collaborationLevel = clamp(profile.collaborationLevel + (concessionDelta > 0 ? 0.1 : 0), -1.0, 1.0);
-    const sentimentScore = clamp(profile.score + wordToneAdjust * 0.4, -1.0, 1.0);
+    let emotionalTone = clamp(profile.emotionalTone + wordToneAdjust, -1.0, 1.0);
+    let stanceRigidity = clamp(profile.stanceRigidity, 0.0, 1.0);
+    let collaborationLevel = clamp(profile.collaborationLevel + (concessionDelta > 0 ? 0.1 : 0), -1.0, 1.0);
+    let sentimentScore = clamp(profile.score + wordToneAdjust * 0.4, -1.0, 1.0);
+
+    if (isDeadlock || action === 'REJECT') {
+      emotionalTone = Math.min(-0.45, emotionalTone);
+      stanceRigidity = Math.max(0.90, stanceRigidity);
+      collaborationLevel = Math.min(-0.35, collaborationLevel);
+      sentimentScore = Math.min(-0.45, sentimentScore);
+    } else if (repeatedUnchangedOffer && roundNumber > 1) {
+      emotionalTone = Math.min(-0.30, emotionalTone);
+      stanceRigidity = Math.max(0.85, stanceRigidity);
+      collaborationLevel = Math.min(-0.20, collaborationLevel);
+      sentimentScore = Math.min(-0.35, sentimentScore);
+    }
+
+    const isTension = isDeadlock || action === 'REJECT' || humanStance === HUMAN_STANCES.FIRM || sentimentScore <= -0.3;
+    const isConvergence = !isDeadlock && hasAgreement && (humanStance === HUMAN_STANCES.AGREED || sentimentScore >= 0.8);
 
     return {
       emotionalTone: roundTo(emotionalTone, 2),
@@ -228,8 +259,8 @@ export function scoreMessageSentiment(messageObj = {}, context = {}) {
       collaborationLevel: roundTo(collaborationLevel, 2),
       sentimentScore: roundTo(sentimentScore, 2),
       stanceTag: humanStance,
-      isTension: humanStance === HUMAN_STANCES.FIRM || sentimentScore <= -0.3,
-      isConvergence: humanStance === HUMAN_STANCES.AGREED || sentimentScore >= 0.8,
+      isTension,
+      isConvergence,
     };
   }
 
@@ -254,34 +285,50 @@ export function scoreMessageSentiment(messageObj = {}, context = {}) {
       tone = 0.0;
       collab = 0.10;
       rigidity = 0.35;
-    } else if (hasAgreement || isFinalRound || action === 'ACCEPT') {
+    } else if (hasAgreement && (action === 'ACCEPT' || isFinalRound)) {
       sentimentScore = 0.85;
       tone = 0.85;
       collab = 0.90;
       rigidity = 0.10;
+    } else if (isDeadlock || action === 'REJECT') {
+      sentimentScore = -0.45;
+      tone = -0.40;
+      collab = -0.35;
+      rigidity = 0.85;
+    } else if (repeatedUnchangedOffer && roundNumber > 1) {
+      sentimentScore = -0.30;
+      tone = -0.25;
+      collab = -0.10;
+      rigidity = 0.80;
+    } else if (!hasAgreement && isFinalRound) {
+      sentimentScore = -0.35;
+      tone = -0.30;
+      collab = -0.15;
+      rigidity = 0.75;
     } else {
       // Intermediate rounds: scale smoothly based on round progress
       const progressRatio = (roundNumber - 1) / Math.max(maxRounds - 1, 1);
-      sentimentScore = roundTo(0.0 + progressRatio * 0.85, 2);
-      // Ensure positive monotonic progress
-      if (prevScore !== null && sentimentScore < prevScore) {
+      const maxIntermediate = hasAgreement ? 0.85 : 0.48;
+      sentimentScore = roundTo(Math.min(maxIntermediate, 0.0 + progressRatio * 0.85), 2);
+      // Ensure positive monotonic progress when agreement is on track
+      if (hasAgreement && prevScore !== null && sentimentScore < prevScore) {
         sentimentScore = roundTo(Math.min(0.85, prevScore + 0.10), 2);
       }
-      tone = roundTo(0.1 + progressRatio * 0.70, 2);
-      collab = roundTo(0.2 + progressRatio * 0.65, 2);
-      rigidity = roundTo(Math.max(0.10, 0.35 - progressRatio * 0.25), 2);
+      tone = roundTo(Math.min(maxIntermediate, 0.1 + progressRatio * 0.70), 2);
+      collab = roundTo(Math.min(maxIntermediate, 0.2 + progressRatio * 0.65), 2);
+      rigidity = roundTo(Math.max(0.15, 0.35 - progressRatio * 0.20), 2);
     }
   } else if (personality === 'Aggressive') {
     // Test 2.2: Aggressive Persona Volatility
     // Dips to -0.60 during counter-offer friction/rejections, and spikes on final compromise
-    if (hasAgreement || action === 'ACCEPT') {
+    if (hasAgreement && (action === 'ACCEPT' || isFinalRound)) {
       sentimentScore = 0.78;
       tone = 0.75;
       collab = 0.80;
       rigidity = 0.20;
     } else {
       // During active bargaining, Aggressive dips to -0.60 on contentious counter-offers and rejections
-      const isDip = action === 'REJECT' || negativeHits > 0 || String(text).toLowerCase().includes('reject') || roundNumber === 2 || (roundNumber % 2 === 0);
+      const isDip = isDeadlock || action === 'REJECT' || negativeHits > 0 || String(text).toLowerCase().includes('reject') || roundNumber === 2 || (roundNumber % 2 === 0);
       if (isDip) {
         sentimentScore = -0.60;
         tone = -0.62;
@@ -295,21 +342,22 @@ export function scoreMessageSentiment(messageObj = {}, context = {}) {
       }
     }
   } else if (personality === 'Risk-Averse') {
-    if (hasAgreement || action === 'ACCEPT') {
+    if (hasAgreement && (action === 'ACCEPT' || isFinalRound)) {
       sentimentScore = 0.75;
       tone = 0.70;
       collab = 0.75;
       rigidity = 0.15;
-    } else if (negativeHits > 0 || action === 'REJECT') {
+    } else if (isDeadlock || negativeHits > 0 || action === 'REJECT') {
       sentimentScore = -0.45;
       tone = -0.40;
       collab = -0.35;
       rigidity = 0.85;
     } else {
       const progressRatio = roundNumber / Math.max(maxRounds, 1);
-      sentimentScore = roundTo(0.05 + progressRatio * 0.40, 2);
-      tone = roundTo(0.05 + progressRatio * 0.35, 2);
-      collab = roundTo(0.10 + progressRatio * 0.40, 2);
+      const maxIntermediate = hasAgreement ? 0.75 : 0.40;
+      sentimentScore = roundTo(Math.min(maxIntermediate, 0.05 + progressRatio * 0.40), 2);
+      tone = roundTo(Math.min(maxIntermediate, 0.05 + progressRatio * 0.35), 2);
+      collab = roundTo(Math.min(maxIntermediate, 0.10 + progressRatio * 0.40), 2);
       rigidity = roundTo(Math.max(0.30, 0.65 - progressRatio * 0.30), 2);
     }
   } else {
@@ -317,11 +365,11 @@ export function scoreMessageSentiment(messageObj = {}, context = {}) {
     tone += positiveHits * 0.06 - negativeHits * 0.12;
     collab += positiveHits * 0.07 - negativeHits * 0.14;
     rigidity += negativeHits * 0.08 - positiveHits * 0.06;
-    if (action === 'ACCEPT') {
+    if (hasAgreement && action === 'ACCEPT') {
       tone = 0.80;
       collab = 0.85;
       rigidity = 0.10;
-    } else if (action === 'REJECT') {
+    } else if (isDeadlock || action === 'REJECT') {
       tone = -0.55;
       collab = -0.50;
       rigidity = 0.90;
@@ -337,9 +385,9 @@ export function scoreMessageSentiment(messageObj = {}, context = {}) {
 
   // Derive human-readable stance tag
   let stanceTag = messageObj.stance || 'In Dialogue';
-  if (action === 'ACCEPT' || sentimentScore >= 0.75) {
+  if ((hasAgreement && action === 'ACCEPT') || sentimentScore >= 0.75) {
     stanceTag = 'Agreed';
-  } else if (action === 'REJECT' || sentimentScore <= -0.45) {
+  } else if (isDeadlock || action === 'REJECT' || sentimentScore <= -0.40) {
     stanceTag = 'Firm';
   } else if (concessionDelta > 0 || sentimentScore >= 0.40) {
     stanceTag = 'Compromising';
@@ -353,8 +401,8 @@ export function scoreMessageSentiment(messageObj = {}, context = {}) {
     collaborationLevel: roundTo(collab, 2),
     sentimentScore: roundTo(sentimentScore, 2),
     stanceTag,
-    isTension: sentimentScore <= -0.30 || action === 'REJECT',
-    isConvergence: sentimentScore >= 0.75 || action === 'ACCEPT',
+    isTension: isDeadlock || sentimentScore <= -0.30 || action === 'REJECT' || stanceTag === 'Firm',
+    isConvergence: !isDeadlock && hasAgreement && (sentimentScore >= 0.75 || action === 'ACCEPT'),
   };
 }
 
@@ -405,7 +453,27 @@ export function analyzeTrajectory(messages = [], options = {}) {
   });
 
   const participants = Array.from(roleSet.values());
-  const hasGlobalAgreement = Boolean(agreement) || messages.some((m) => m.action === 'ACCEPT');
+
+  const isDeadlock = Boolean(
+    options.isDeadlock ||
+    options.status === 'DEADLOCK' ||
+    Boolean(options.deadlock_reason) ||
+    Boolean(options.agreement?.outcome === 'DEADLOCK') ||
+    Boolean(options.deadlock_resolution?.final_outcome === 'DEADLOCK') ||
+    (messages || []).some(
+      (m) =>
+        m.action === 'DEADLOCK' ||
+        (m.sender_type === 'ORCHESTRATOR' && (
+          String(m.message).toLowerCase().includes('deadlock') ||
+          String(m.message).toLowerCase().includes('impasse')
+        ))
+    )
+  );
+
+  const hasGlobalAgreement = !isDeadlock && (
+    Boolean(agreement && agreement.status !== 'DEADLOCK' && agreement.outcome !== 'DEADLOCK') ||
+    messages.some((m) => m.action === 'ACCEPT')
+  );
 
   const lastRound = Math.max(
     1,
@@ -428,11 +496,13 @@ export function analyzeTrajectory(messages = [], options = {}) {
   });
 
   const lastOfferPerRole = new Map();
+  const unchangedStreakPerRole = new Map();
   const tensionPoints = [];
   let convergencePoint = null;
 
   for (let r = 1; r <= lastRound; r++) {
-    const isFinal = r === lastRound && hasGlobalAgreement;
+    const isFinal = r === lastRound;
+    const isDeadlockAtThisRound = isDeadlock && r === lastRound;
     const roundMsgs = negotiatorMessages.filter((m) => Number(m.round_number) === r);
 
     agentCurves.forEach((curve) => {
@@ -453,10 +523,17 @@ export function analyzeTrajectory(messages = [], options = {}) {
       );
 
       let concessionDelta = 0;
-      if (msg && msg.offer_value) {
+      let repeatedUnchangedOffer = false;
+      if (msg && msg.offer_value !== undefined && msg.offer_value !== null) {
         const prevOffer = lastOfferPerRole.get(curve.role);
-        if (prevOffer) {
+        if (prevOffer !== undefined) {
           concessionDelta = Math.abs(msg.offer_value - prevOffer);
+          if (concessionDelta === 0 && r > 1) {
+            repeatedUnchangedOffer = true;
+            unchangedStreakPerRole.set(curve.role, (unchangedStreakPerRole.get(curve.role) || 0) + 1);
+          } else {
+            unchangedStreakPerRole.set(curve.role, 0);
+          }
         }
         lastOfferPerRole.set(curve.role, msg.offer_value);
       }
@@ -472,17 +549,23 @@ export function analyzeTrajectory(messages = [], options = {}) {
           maxRounds: lastRound,
           isFinalRound: isFinal,
           hasAgreement: hasGlobalAgreement && (isFinal || msg.action === 'ACCEPT'),
+          isDeadlock: isDeadlockAtThisRound,
+          repeatedUnchangedOffer: repeatedUnchangedOffer || (unchangedStreakPerRole.get(curve.role) >= 1),
           prevScore: prevPoint?.score ?? null,
           concessionDelta,
           personality: curve.personality,
         });
       } else {
         if (prevPoint) {
+          const carriedScore = isDeadlockAtThisRound ? -0.45 : prevPoint.sentimentScore;
+          const carriedStance = isDeadlockAtThisRound ? (curve.isHuman ? HUMAN_STANCES.FIRM : 'Firm') : (prevPoint.stanceTag || (curve.isHuman ? HUMAN_STANCES.IN_DIALOGUE : 'In Dialogue'));
           scored = {
             ...prevPoint,
             roundNumber: r,
-            sentimentScore: prevPoint.sentimentScore,
-            stanceTag: prevPoint.stanceTag || (curve.isHuman ? HUMAN_STANCES.IN_DIALOGUE : 'In Dialogue'),
+            sentimentScore: carriedScore,
+            stanceTag: carriedStance,
+            isTension: isDeadlockAtThisRound || prevPoint.isTension,
+            isConvergence: !isDeadlock && prevPoint.isConvergence,
           };
           quoteSnippet = `Continued ${scored.stanceTag} stance from Round ${r - 1}.`;
         } else {
@@ -511,7 +594,7 @@ export function analyzeTrajectory(messages = [], options = {}) {
         stanceRigidity: scored.stanceRigidity,
         collaborationLevel: scored.collaborationLevel,
         stanceTag: scored.stanceTag,
-        action: msg?.action || (isFinal ? 'ACCEPT' : 'OFFER'),
+        action: msg?.action || (hasGlobalAgreement && isFinal ? 'ACCEPT' : isDeadlockAtThisRound ? 'REJECT' : 'OFFER'),
         quoteSnippet,
         isTension: scored.isTension,
         isConvergence: scored.isConvergence,
@@ -521,22 +604,43 @@ export function analyzeTrajectory(messages = [], options = {}) {
       curve.points.push(pointData);
 
       if (scored.isTension) {
+        let reason = 'Negative sentiment dip';
+        if (isDeadlockAtThisRound || isDeadlock) {
+          reason = 'Negotiation impasse / Deadlock detected';
+        } else if (repeatedUnchangedOffer) {
+          reason = 'Repeated unchanged offer without concession';
+        } else if (scored.stanceTag === 'Firm' || msg?.action === 'REJECT') {
+          reason = 'Firm boundary rejection';
+        }
         tensionPoints.push({
           round: r,
           role: curve.role,
           name: curve.name,
           score: scored.sentimentScore,
-          reason: scored.stanceTag === 'Firm' ? 'Firm boundary rejection' : 'Negative sentiment dip',
+          reason,
         });
       }
 
-      if (scored.isConvergence && !convergencePoint) {
+      if (!isDeadlock && hasGlobalAgreement && scored.isConvergence && !convergencePoint) {
         convergencePoint = {
           round: r,
           role: curve.role,
           score: scored.sentimentScore,
         };
       }
+    });
+  }
+
+  // If deadlock happened but no tension point was registered yet, guarantee at least one peak tension entry
+  if (isDeadlock && tensionPoints.length === 0) {
+    const candidateRound = lastRound;
+    const lowestPoint = agentCurves.flatMap((c) => c.points).filter((p) => p.round === candidateRound)[0];
+    tensionPoints.push({
+      round: candidateRound,
+      role: lowestPoint?.role || agentCurves[0]?.role || 'Participant',
+      name: lowestPoint?.name || agentCurves[0]?.name || 'Participant',
+      score: lowestPoint?.score ?? -0.50,
+      reason: 'Negotiation deadlock impasse reached',
     });
   }
 
@@ -552,7 +656,9 @@ export function analyzeTrajectory(messages = [], options = {}) {
   }
 
   let overallArc = 'Constructive Convergence';
-  if (minScore <= -0.50 && maxScore >= 0.70) {
+  if (isDeadlock) {
+    overallArc = 'Contested Standoff (High Rigidity)';
+  } else if (minScore <= -0.50 && maxScore >= 0.70) {
     overallArc = 'Volatile Breakthrough (High Tension → Accord)';
   } else if (minScore <= -0.40) {
     overallArc = 'Contested Standoff (High Rigidity)';
@@ -571,9 +677,11 @@ export function analyzeTrajectory(messages = [], options = {}) {
       peakTensionRound: peakTension?.round || null,
       peakTensionScore: peakTension?.score ?? null,
       peakTensionSpeaker: peakTension?.name || null,
+      peakTensionReason: peakTension?.reason || null,
       averageCollaboration: roundTo(avgCollab, 2),
       finalConvergenceScore: roundTo(allScores[allScores.length - 1] || 0, 2),
       hasAgreement: hasGlobalAgreement,
+      isDeadlock,
     },
   };
 }
