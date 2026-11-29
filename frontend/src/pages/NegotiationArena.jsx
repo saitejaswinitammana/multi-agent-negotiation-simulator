@@ -875,7 +875,12 @@ const NegotiationArena = () => {
   // 3. Auto-scroll transcript to bottom on new messages
   useEffect(() => {
     if (transcriptEndRef.current) {
-      transcriptEndRef.current.scrollIntoView({ behavior: 'smooth' });
+      const transcriptBody = transcriptEndRef.current.closest('.arena-transcript-body');
+      if (transcriptBody) {
+        transcriptBody.scrollTo({ top: transcriptBody.scrollHeight, behavior: 'smooth' });
+      } else {
+        transcriptEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
     }
   }, [simulation?.messages?.length]);
 

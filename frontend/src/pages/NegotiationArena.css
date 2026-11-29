@@ -1434,7 +1434,7 @@
     max-height: 360px !important;
     min-height: 150px !important;
     overflow-y: auto !important;
-    overscroll-behavior-y: contain !important;
+    overscroll-behavior-y: auto !important;
     -webkit-overflow-scrolling: touch !important;
   }
 
@@ -1714,7 +1714,7 @@
     max-height: 300px !important;
     min-height: 130px !important;
     overflow-y: auto !important;
-    overscroll-behavior-y: contain !important;
+    overscroll-behavior-y: auto !important;
     -webkit-overflow-scrolling: touch !important;
     padding: 10px 8px !important;
   }
@@ -4167,7 +4167,7 @@
     max-height: 260px !important;
     min-height: 110px !important;
     overflow-y: auto !important;
-    overscroll-behavior-y: contain !important;
+    overscroll-behavior-y: auto !important;
     -webkit-overflow-scrolling: touch !important;
   }
 
